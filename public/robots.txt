@@ -1,0 +1,7 @@
+
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /chat
+
+Sitemap: https://two-strangers-bd.vercel.app/sitemap.xml
