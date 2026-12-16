@@ -1,0 +1,6 @@
+{
+  "name": "TWO STRANGERS BD",
+  "description": "Anonymous random 1-on-1 text chatting in Bangla and English. No signup, no profile, temporary chats.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

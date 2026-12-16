@@ -1,0 +1,114 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --bg-canvas: #F3F8F5;
+    --bg-card: #FFFFFF;
+    --bg-elevated: #E8F2ED;
+    --border-subtle: rgba(16, 33, 27, 0.1);
+    --text-primary: #0A1B15;
+    --text-muted: #4C6358;
+    --accent-green: #169B72;
+    --accent-pink: #E63E60;
+    --dot-color: rgba(22, 155, 114, 0.14);
+  }
+
+  .dark {
+    --bg-canvas: #06130F;
+    --bg-card: #10211B;
+    --bg-elevated: #152B23;
+    --border-subtle: rgba(242, 247, 244, 0.08);
+    --text-primary: #F2F7F4;
+    --text-muted: #91A59B;
+    --accent-green: #20B889;
+    --accent-pink: #FF5575;
+    --dot-color: rgba(32, 184, 137, 0.13);
+  }
+
+  html {
+    font-family: 'Plus Jakarta Sans', 'Hind Siliguri', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+}
+
+.bg-dotted-canvas {
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(var(--dot-color) 1.25px, transparent 1.25px);
+  background-size: 22px 22px;
+}
+
+.font-mono-tabular {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.font-bangla {
+  font-family: 'Hind Siliguri', 'Plus Jakarta Sans', sans-serif;
+}
+
+@keyframes typingBounce {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.typing-dot-1 {
+  animation: typingBounce 1.2s infinite ease-in-out;
+}
+.typing-dot-2 {
+  animation: typingBounce 1.2s infinite ease-in-out 0.15s;
+}
+.typing-dot-3 {
+  animation: typingBounce 1.2s infinite ease-in-out 0.3s;
+}
+
+@keyframes circleDriftGreen {
+  0%, 100% {
+    transform: translate(-14px, 0) scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate(14px, -4px) scale(1.06);
+    opacity: 0.78;
+  }
+}
+
+@keyframes circleDriftPink {
+  0%, 100% {
+    transform: translate(14px, 0) scale(1);
+    opacity: 0.88;
+  }
+  50% {
+    transform: translate(-14px, 4px) scale(1.06);
+    opacity: 0.76;
+  }
+}
+
+.animate-circle-green {
+  animation: circleDriftGreen 2.2s infinite ease-in-out;
+}
+
+.animate-circle-pink {
+  animation: circleDriftPink 2.2s infinite ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

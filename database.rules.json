@@ -1,0 +1,128 @@
+{
+  "rules": {
+    ".readreadnewData": false,
+    ".write": false,
+
+    "settings": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true",
+      ".validate": "newData.hasChildren(['aiFallbackSeconds', 'aiDemoEnabled', 'retentionDays', 'maintenanceMode']) && newData.child('aiFallbackSeconds').isNumber() && newData.child('aiFallbackSeconds').val() >= 30 && newData.child('aiFallbackSeconds').val() <= 300 && newData.child('aiDemoEnabled').isBoolean() && newData.child('retentionDays').isNumber() && newData.child('maintenanceMode').isBoolean()"
+    },
+
+    "stats": {
+      "totalVisitors": {
+        ".read": "auth != null",
+        ".write": "auth != null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
+      }
+    },
+
+    "presence": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['uid', 'online', 'lastActive', 'queueStatus']) && newData.child('uid').val() === $uid && newData.child('online').isBoolean() && newData.child('queueStatus').isString() && (newData.child('queueStatus').val() === 'idle' || newData.child('queueStatus').val() === 'browsing' || newData.child('queueStatus').val() === 'waiting' || newData.child('queueStatus').val() === 'matched' || newData.child('queueStatus').val() === 'chatting')"
+      }
+    },
+
+    "users": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true))",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['uid', 'lastActiveAt']) && newData.child('uid').val() === $uid && newData.child('lastActiveAt').isNumber()"
+      }
+    },
+
+    "waitingQueue": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || newData.child('status').val() === 'waiting')) || (auth.uid !== $uid && data.exists() && data.child('status').val() === 'waiting' && newData.exists() && newData.child('status').val() === 'matched' && newData.child('matchedWith').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['uid', 'status', 'joinedAt']) && newData.child('uid').val() === $uid && newData.child('joinedAt').isNumber() && (!data.exists() || auth.uid === $uid || newData.child('joinedAt').val() === data.child('joinedAt').val()) && (newData.child('status').val() === 'waiting' || (newData.child('status').val() === 'matched' && newData.child('matchedWith').isString() && newData.child('matchedWith').val() !== $uid && newData.child('matchId').isString()))"
+      }
+    },
+
+    "matches": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true",
+      "$matchId": {
+        ".read": "auth != null && (data.child('participants').child(auth.uid).val() === true || (auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true))",
+        ".write": "auth != null && ((!data.exists() && newData.child('participants').child(auth.uid).val() === true && newData.child('status').val() === 'active') || (data.exists() && (data.child('participants').child(auth.uid).val() === true || (auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true))))",
+        ".validate": "newData.hasChildren(['id', 'type', 'status', 'participants', 'createdAt']) && newData.child('id').val() === $matchId && (newData.child('type').val() === 'human' || newData.child('type').val() === 'ai') && (newData.child('status').val() === 'active' || newData.child('status').val() === 'ended') && newData.child('createdAt').isNumber() && (!data.exists() || (newData.child('id').val() === data.child('id').val() && newData.child('type').val() === data.child('type').val() && newData.child('createdAt').val() === data.child('createdAt').valval()))",
+        "participants": {
+          "$pUid": {
+            ".validate": "newData.val() === true && (data.exists() || !root.child('matches').child($matchId).exists())"
+          }
+        },
+        "typing": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('matches').child($matchId).child('participants').child(auth.uid).val() === true",
+            ".validate": "newData.isBoolean()"
+          }
+        },
+        "lastRead": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('matches').child($matchId).child('participants').child(auth.uid).val() === true",
+            ".validate": "newData.isNumber()"
+          }
+        }
+      }
+    },
+
+    "chats": {
+      "$chatId": {
+        "messages": {
+          ".read": "auth != null && (root.child('matches').child($chatId).child('participants').child(auth.uid).val() === true || (auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true))",
+          "$messageId": {
+            ".write": "auth != null && root.child('matches').child($chatId).child('participants').child(auth.uid).val() === true && root.child('matches').child($chatId).child('status').val() === 'active' && !data.exists()",
+            ".validate": "newData.hasChildren(['id', 'senderUid', 'text', 'timestamp']) && newData.child('id').val() === $messageId && newData.child('senderUid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 1000 && newData.child('timestamp').isNumber()"
+          }
+        }
+      }
+    },
+
+    "blockedUsers": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true))",
+        "$blockedUid": {
+          ".read": "auth != null && (auth.uid === $uid || auth.uid === $blockedUid || (auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true))",
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.val() === true && $blockedUid !== $uid"
+        }
+      }
+    },
+
+    "reports": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true",
+      "$reportId": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true",
+        ".write": "auth != null && ((!data.exists() && newData.child('reporterUid').val() === auth.uid) || (auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true))",
+        ".validate": "newData.hasChildren(['id', 'reporterUid', 'reportedUid', 'matchId', 'reason', 'createdAt', 'status']) && ((!data.exists() && newData.child('status').val() === 'pending') || (data.exists() && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'reviewed' || newData.child('status').val() === 'resolved')))"
+      }
+    },
+
+    "admins": {
+      ".read": false,
+      ".write": false,
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
+        ".write": false
+      }
+    },
+
+    "securityLogs": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true",
+      "$logId": {
+        ".write": "auth != null && (!data.exists() || (auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true))",
+        ".validate": "newData.hasChildren(['uid', 'event', 'timestamp']) && (newData.child('uid').val() === auth.uid || (auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true)) && newData.child('event').isString() && newData.child('timestamp').isNumber()"
+      }
+    },
+
+    "feedback": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true",
+      "$feedbackId": {
+        ".write": "auth != null && !data.exists()",
+        ".validate": "newData.hasChildren(['uid', 'category', 'message', 'createdAt']) && newData.child('uid').val() === auth.uid && newData.child('category').isString() && newData.child('message').isString() && newData.child('message').val().length > 0 && newData.child('message').val().length <= 1500 && newData.child('createdAt').isNumber()"
+      }
+    }
+  }
+}
