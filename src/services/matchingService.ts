@@ -201,22 +201,9 @@ export async function startHumanMatching(
     scanInProgress = true;
 
     try {
-      const [queueSnap, presenceSnap] = await Promise.all([
-        get(ref(rtdb, 'waitingQueue')),
-        get(ref(rtdb, 'presence')),
-      ]);
+      const queueSnap = await get(ref(rtdb, 'waitingQueue'));
 
       if (!queueSnap.exists()) return null;
-
-      const onlineMap = new Map<string, boolean>();
-
-      presenceSnap.forEach((child) => {
-        const value = child.val();
-
-        if (value?.online === true) {
-          onlineMap.set(child.key || value.uid, true);
-        }
-      });
 
       const candidates: QueueEntry[] = [];
 
@@ -232,12 +219,15 @@ export async function startHumanMatching(
           return;
         }
 
+        // joinedAt comes from the other device's clock, so a small
+        // negative age is just clock skew, not a stale entry.
+        // Presence is intentionally NOT required here: a waiting
+        // queue entry is removed by onDisconnect when its owner
+        // really leaves, while a presence record can briefly
+        // disappear on reconnect and falsely block a real match.
         const age = Date.now() - (value.joinedAt || 0);
 
-        if (age < 0 || age > 90000) return;
-
-        // An online user must also have a valid waiting entry.
-        if (!onlineMap.get(value.uid)) return;
+        if (age < -120000 || age > 120000) return;
 
         // Deterministic UID ownership:
         // Only the lexicographically smaller UID claims the larger UID.
@@ -267,16 +257,23 @@ export async function startHumanMatching(
         const txResult = await runTransaction(
           candidateQueueRef,
           (current) => {
+            // RTDB first calls this with the local cache, which may
+            // be null even though the entry exists on the server.
+            // Returning undefined there would abort the claim
+            // before it ever reaches the server, so fall back to
+            // the entry we just read; if the server copy differs,
+            // the transaction retries with the real current value.
+            const entry = current || candidate;
+
             if (
-              !current ||
-              current.status !== 'waiting' ||
-              current.uid !== candidate.uid
+              entry.status !== 'waiting' ||
+              entry.uid !== candidate.uid
             ) {
               return;
             }
 
             return {
-              ...current,
+              ...entry,
               status: 'matched',
               matchedWith: uid,
               matchId,
@@ -471,25 +468,63 @@ export async function startHumanMatching(
       }
     );
 
-    // Periodically search for another waiting human.
-    pollInterval = setInterval(async () => {
-      if (
-        cancelled ||
-        matchedAlready ||
-        scanInProgress
-      ) {
-        return;
-      }
+    // Self-heal our own queue entry, then search. The entry can
+    // vanish while we are still searching: onDisconnect removes
+    // it on a brief connection drop (and reconnect does not
+    // restore it), and a stale cleanup from the previous search
+    // can delete the fresh entry. Without this, we would look
+    // "online and searching" forever while nobody can claim us.
+    const heartbeatQueueEntry = async (): Promise<void> => {
+      await runTransaction(myQueueRef, (current) => {
+        if (current?.status === 'matched') {
+          // Someone claimed us; never overwrite a matched entry.
+          return;
+        }
+        if (
+          current?.status === 'waiting' &&
+          Date.now() - (current.joinedAt || 0) < 20000
+        ) {
+          return;
+        }
+        return {
+          uid,
+          status: 'waiting',
+          joinedAt: Date.now(),
+        } satisfies QueueEntry;
+      });
+    };
 
+    const scanOnce = async (): Promise<void> => {
+      if (cancelled || matchedAlready || scanInProgress) return;
       try {
+        await heartbeatQueueEntry();
         const found = await tryClaimWaitingStranger();
-
         if (found && !cancelled && !matchedAlready) {
           await finishMatch(found);
         }
       } catch (error) {
         notifyError(error);
       }
+    };
+
+    // React immediately when anyone joins/leaves the queue,
+    // instead of waiting for the next poll tick.
+    const queueWatchUnsub = onValue(
+      ref(rtdb!, 'waitingQueue'),
+      () => {
+        void scanOnce();
+      },
+      () => {}
+    );
+    const previousQueueUnsub = queueUnsub;
+    queueUnsub = () => {
+      previousQueueUnsub?.();
+      queueWatchUnsub();
+    };
+
+    // Periodically search for another waiting human.
+    pollInterval = setInterval(() => {
+      void scanOnce();
     }, 2200);
 
   } catch (error) {
